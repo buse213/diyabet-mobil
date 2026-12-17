@@ -18,6 +18,23 @@ Kullanıcı öğün fotoğrafını çeker veya sesli olarak söyler; uygulama be
 - **PDF hasta raporu:** Kayıtlar doktorla paylaşılabilecek PDF rapora dönüştürülür.
 - **Hesap işlemleri:** Kayıt, giriş, profil (yaş, kilo, ICR, ISF, maksimum doz) ve e-posta ile şifre sıfırlama.
 
+## Ekran Görüntüleri
+
+### Giriş, ana sayfa ve profil
+![Giriş, ana sayfa ve profil ekranları](docs/giris-ana-profil.png)
+
+### Yemek analizi (yerel model ve Gemini)
+![Yemek analizi ekranları](docs/yemek-analizi.png)
+
+### Hipoglisemi uyarısı, geçmiş ve trend
+![Hızlı doz, geçmiş ve trend ekranları](docs/hizli-doz-gecmis.png)
+
+### PDF hasta raporu ve tokluk bildirimi
+<p>
+  <img src="docs/pdf-rapor.png" alt="PDF hasta raporu" width="320"/>
+  <img src="docs/bildirim.png" alt="Tokluk ölçümü bildirimi" width="420"/>
+</p>
+
 ## Kullanılan Teknolojiler
 
 | Alan | Teknoloji |
