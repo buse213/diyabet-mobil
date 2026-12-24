@@ -209,7 +209,17 @@ export default function AnaEkran({ navigation, route }) {
       });
 
       if (response.data.durum === 'basarili') {
-        const { gelecekteki_seker, onerilen_insulin } = response.data.analiz_sonucu;
+        const { gelecekteki_seker, onerilen_insulin, yontem, aciklama } = response.data.analiz_sonucu;
+
+        // Yeterli geçmiş kayıt yoksa (3'ten az) LSTM çalışmaz; ekrandaki klasik doz geçerli kalır
+        if (yontem === 'klasik') {
+          Alert.alert(
+            "Yeterli Geçmiş Veri Yok",
+            `${aciklama || 'Akıllı analiz için yeterli öğün kaydı yok.'}\n\nAkıllı analiz en az 3 öğün kaydından sonra devreye girer. Şimdilik ekrandaki klasik hesaplanmış doz geçerlidir.`
+          );
+          return;
+        }
+
         setGelecekSeker(gelecekteki_seker);
         setToplamOnerilenInsulin(onerilen_insulin.toFixed(1)); 
         setYapayZekaKullanildi(true);
