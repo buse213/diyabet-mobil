@@ -182,7 +182,9 @@ export default function AnaEkran({ navigation, route }) {
         } else {
             setHipoglisemi(false); setHiperglisemi(false); setDuzeltmeInsulini(0);
         }
-        const nihaiDoz = Math.max(0, bazInsulin + ekDoz);
+        // Hipoglisemide (kan şekeri < 70) insülin önerilmez; önce şeker düzeltilmelidir
+        const hipoDurumu = !isNaN(sekerDegeri) && kanSekeri !== '' && sekerDegeri < 70;
+        const nihaiDoz = hipoDurumu ? 0 : Math.max(0, bazInsulin + ekDoz);
         setToplamOnerilenInsulin(nihaiDoz.toFixed(1));
       } else {
         setToplamKarbonhidrat(0); setYemekInsulini(0); setDuzeltmeInsulini(0); setToplamOnerilenInsulin(0); setHipoglisemi(false); setHiperglisemi(false);
@@ -193,6 +195,10 @@ export default function AnaEkran({ navigation, route }) {
   const lstmTahminiAl = async () => {
     if (!kanSekeri || !toplamKarbonhidrat) {
       Alert.alert("Eksik Bilgi", "Lütfen önce tüketim miktarını ve anlık kan şekerinizi girin.");
+      return;
+    }
+    if (parseFloat(kanSekeri) < 70) {
+      Alert.alert("Hipoglisemi", "Kan şekeriniz 70 mg/dL altında. Önce şekerinizi düzeltin; 15 dakika sonra yeni ölçümünüzü girin.");
       return;
     }
     if (isOffline) {
@@ -212,6 +218,11 @@ export default function AnaEkran({ navigation, route }) {
         const { gelecekteki_seker, onerilen_insulin, yontem, aciklama } = response.data.analiz_sonucu;
 
         // Yeterli geçmiş kayıt yoksa (3'ten az) LSTM çalışmaz; ekrandaki klasik doz geçerli kalır
+        if (yontem === 'hipoglisemi') {
+          Alert.alert("Hipoglisemi", aciklama || "Kan şekeriniz düşük. Şu an insülin önerilmez.");
+          return;
+        }
+
         if (yontem === 'klasik') {
           Alert.alert(
             "Yeterli Geçmiş Veri Yok",
@@ -605,7 +616,18 @@ export default function AnaEkran({ navigation, route }) {
                 <Text style={styles.carbText}>Toplam Karbonhidrat: <Text style={{color: '#8E24AA'}}>{toplamKarbonhidrat}g</Text></Text>
             </View>
 
-            {kanSekeri !== '' && gramaj !== '' && !yapayZekaKullanildi && (
+            {hipoglisemi && (
+              <View style={{ marginBottom: 20, padding: 14, backgroundColor: '#FFEBEE', borderRadius: 12, borderWidth: 1, borderColor: '#D32F2F' }}>
+                <Text style={{ color: '#B71C1C', fontSize: 16, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>
+                  ⚠️ Kan şekeriniz düşük ({kanSekeri} mg/dL)
+                </Text>
+                <Text style={{ color: '#B71C1C', fontSize: 14, lineHeight: 20, textAlign: 'center' }}>
+                  Şu an insülin yapmayın. Önce 15 g hızlı karbonhidrat alın (örneğin 3-4 küp şeker veya yarım bardak meyve suyu), 15 dakika sonra tekrar ölçün.{'\n\n'}Şekeriniz 70 mg/dL üzerine çıkınca yeni değeri girin; yemek dozunuz o zaman hesaplanacak.
+                </Text>
+              </View>
+            )}
+
+            {kanSekeri !== '' && gramaj !== '' && !yapayZekaKullanildi && !hipoglisemi && (
               <TouchableOpacity style={styles.aiActionBtn} onPress={lstmTahminiAl} disabled={aiYukleniyor}>
                 {aiYukleniyor ? (
                   <ActivityIndicator size="small" color="#fff" />
@@ -630,6 +652,7 @@ export default function AnaEkran({ navigation, route }) {
               </View>
             )}
 
+            {!hipoglisemi && (
             <View style={styles.insulinBox}>
                 {!yapayZekaKullanildi && (
                   <>
@@ -661,6 +684,7 @@ export default function AnaEkran({ navigation, route }) {
                   </View>
                 ) : null}
             </View>
+            )}
 
             <TouchableOpacity 
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 20, padding: 12, backgroundColor: '#F3E5F5', borderRadius: 8, borderWidth: 1, borderColor: '#CE93D8' }}
