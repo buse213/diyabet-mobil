@@ -177,7 +177,8 @@ export default function AnaEkran({ navigation, route }) {
             if (sekerDegeri < 70) { setHipoglisemi(true); setHiperglisemi(false); } 
             else if (sekerDegeri > 140) { setHipoglisemi(false); setHiperglisemi(true); } 
             else { setHipoglisemi(false); setHiperglisemi(false); }
-            ekDoz = (sekerDegeri - 120) / hastaIsf; 
+            // Rapordaki formülle aynı: hedefin (120) altındaki şeker dozu düşürmez
+            ekDoz = Math.max(0, (sekerDegeri - 120) / hastaIsf); 
             setDuzeltmeInsulini(ekDoz.toFixed(1));
         } else {
             setHipoglisemi(false); setHiperglisemi(false); setDuzeltmeInsulini(0);
