@@ -21,6 +21,12 @@ Notifications.setNotificationHandler({
 const BACKEND_URL = 'https://api-gateway-gq75.onrender.com';
 const AI_MODEL_URL = 'https://api-gateway-gq75.onrender.com/insulin-tahmini'; 
 
+// Kan şekeri güvenlik sınırları (mg/dL)
+const KAN_SEKERI_MIN = 20;        // Ölçüm cihazlarının alt sınırı; altı geçersiz sayılır
+const KAN_SEKERI_MAX = 600;       // Ölçüm cihazlarının üst sınırı; üstü geçersiz sayılır
+const ASIRI_YUKSEK_SINIR = 300;   // Bu değerin üstünde insülin önerilmez, doktora yönlendirilir
+
+
 const VARSAYILAN_MAX_DOZ = 10;
 
 export default function AnaEkran({ navigation, route }) {
@@ -43,6 +49,8 @@ export default function AnaEkran({ navigation, route }) {
   
   const [hipoglisemi, setHipoglisemi] = useState(false);
   const [hiperglisemi, setHiperglisemi] = useState(false);
+  const [asiriYuksek, setAsiriYuksek] = useState(false);
+  const [gecersizSeker, setGecersizSeker] = useState(false);
   
   const [hastaIcr, setHastaIcr] = useState(15);
   const [hastaIsf, setHastaIsf] = useState(50);
@@ -183,12 +191,18 @@ export default function AnaEkran({ navigation, route }) {
         } else {
             setHipoglisemi(false); setHiperglisemi(false); setDuzeltmeInsulini(0);
         }
-        // Hipoglisemide (kan şekeri < 70) insülin önerilmez; önce şeker düzeltilmelidir
-        const hipoDurumu = !isNaN(sekerDegeri) && kanSekeri !== '' && sekerDegeri < 70;
-        const nihaiDoz = hipoDurumu ? 0 : Math.max(0, bazInsulin + ekDoz);
+        // Güvenlik kontrolleri: geçersiz değer, hipoglisemi (< 70) ve çok yüksek şeker (> 300)
+        const sekerGirildi = !isNaN(sekerDegeri) && kanSekeri !== '';
+        const gecersiz = sekerGirildi && (sekerDegeri < KAN_SEKERI_MIN || sekerDegeri > KAN_SEKERI_MAX);
+        const hipoDurumu = sekerGirildi && !gecersiz && sekerDegeri < 70;
+        const asiriDurum = sekerGirildi && !gecersiz && sekerDegeri > ASIRI_YUKSEK_SINIR;
+        setGecersizSeker(gecersiz);
+        setAsiriYuksek(asiriDurum);
+        if (gecersiz) setHipoglisemi(false);
+        const nihaiDoz = (gecersiz || hipoDurumu || asiriDurum) ? 0 : Math.max(0, bazInsulin + ekDoz);
         setToplamOnerilenInsulin(nihaiDoz.toFixed(1));
       } else {
-        setToplamKarbonhidrat(0); setYemekInsulini(0); setDuzeltmeInsulini(0); setToplamOnerilenInsulin(0); setHipoglisemi(false); setHiperglisemi(false);
+        setToplamKarbonhidrat(0); setYemekInsulini(0); setDuzeltmeInsulini(0); setToplamOnerilenInsulin(0); setHipoglisemi(false); setHiperglisemi(false); setAsiriYuksek(false); setGecersizSeker(false);
       }
     }
   }, [gramaj, analizSonucu, kanSekeri, hastaIcr, hastaIsf]);
@@ -198,7 +212,16 @@ export default function AnaEkran({ navigation, route }) {
       Alert.alert("Eksik Bilgi", "Lütfen önce tüketim miktarını ve anlık kan şekerinizi girin.");
       return;
     }
-    if (parseFloat(kanSekeri) < 70) {
+    const sekerKontrol = parseFloat(kanSekeri);
+    if (sekerKontrol < KAN_SEKERI_MIN || sekerKontrol > KAN_SEKERI_MAX) {
+      Alert.alert("Geçersiz Değer", `Kan şekeri ${KAN_SEKERI_MIN}-${KAN_SEKERI_MAX} mg/dL arasında olmalıdır.`);
+      return;
+    }
+    if (sekerKontrol > ASIRI_YUKSEK_SINIR) {
+      Alert.alert("Çok Yüksek Kan Şekeri", "Bu seviyede insülin dozu önerilmez. Lütfen doktorunuza başvurun.");
+      return;
+    }
+    if (sekerKontrol < 70) {
       Alert.alert("Hipoglisemi", "Kan şekeriniz 70 mg/dL altında. Önce şekerinizi düzeltin; 15 dakika sonra yeni ölçümünüzü girin.");
       return;
     }
@@ -219,7 +242,7 @@ export default function AnaEkran({ navigation, route }) {
         const { gelecekteki_seker, onerilen_insulin, yontem, aciklama } = response.data.analiz_sonucu;
 
         // Yeterli geçmiş kayıt yoksa (3'ten az) LSTM çalışmaz; ekrandaki klasik doz geçerli kalır
-        if (yontem === 'hipoglisemi') {
+        if (yontem === 'hipoglisemi' || yontem === 'asiri_yuksek') {
           Alert.alert("Hipoglisemi", aciklama || "Kan şekeriniz düşük. Şu an insülin önerilmez.");
           return;
         }
@@ -412,6 +435,10 @@ export default function AnaEkran({ navigation, route }) {
 
   const gecmiseKaydet = async () => {
     if (!kanSekeri) return Alert.alert("Eksik Bilgi", "Lütfen mevcut kan şekerinizi girin.");
+    const sekerKayit = parseFloat(kanSekeri);
+    if (isNaN(sekerKayit) || sekerKayit < KAN_SEKERI_MIN || sekerKayit > KAN_SEKERI_MAX) {
+      return Alert.alert("Geçersiz Değer", `Kan şekeri ${KAN_SEKERI_MIN}-${KAN_SEKERI_MAX} mg/dL arasında olmalıdır.`);
+    }
     
     const payload = {
         email: kullaniciEmail, 
@@ -628,7 +655,26 @@ export default function AnaEkran({ navigation, route }) {
               </View>
             )}
 
-            {kanSekeri !== '' && gramaj !== '' && !yapayZekaKullanildi && !hipoglisemi && (
+            {asiriYuksek && (
+              <View style={{ marginBottom: 20, padding: 14, backgroundColor: '#FFEBEE', borderRadius: 12, borderWidth: 1, borderColor: '#D32F2F' }}>
+                <Text style={{ color: '#B71C1C', fontSize: 16, fontWeight: 'bold', textAlign: 'center', marginBottom: 8 }}>
+                  ⚠️ Çok yüksek kan şekeri ({kanSekeri} mg/dL)
+                </Text>
+                <Text style={{ color: '#B71C1C', fontSize: 14, lineHeight: 20, textAlign: 'center' }}>
+                  Bu seviyede uygulama insülin dozu önermez. Lütfen en kısa sürede doktorunuza veya bir sağlık kuruluşuna başvurun. Mümkünse keton ölçümü yapın ve bol su için.
+                </Text>
+              </View>
+            )}
+
+            {gecersizSeker && (
+              <View style={{ marginBottom: 20, padding: 14, backgroundColor: '#FFF3E0', borderRadius: 12, borderWidth: 1, borderColor: '#EF6C00' }}>
+                <Text style={{ color: '#E65100', fontSize: 14, fontWeight: 'bold', textAlign: 'center' }}>
+                  ⚠️ Geçersiz değer. Kan şekeri {KAN_SEKERI_MIN}-{KAN_SEKERI_MAX} mg/dL arasında olmalıdır. Lütfen ölçümünüzü kontrol edin.
+                </Text>
+              </View>
+            )}
+
+            {kanSekeri !== '' && gramaj !== '' && !yapayZekaKullanildi && !hipoglisemi && !asiriYuksek && !gecersizSeker && (
               <TouchableOpacity style={styles.aiActionBtn} onPress={lstmTahminiAl} disabled={aiYukleniyor}>
                 {aiYukleniyor ? (
                   <ActivityIndicator size="small" color="#fff" />
@@ -653,7 +699,7 @@ export default function AnaEkran({ navigation, route }) {
               </View>
             )}
 
-            {!hipoglisemi && (
+            {!hipoglisemi && !asiriYuksek && !gecersizSeker && (
             <View style={styles.insulinBox}>
                 {!yapayZekaKullanildi && (
                   <>
