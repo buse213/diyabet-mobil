@@ -6,6 +6,12 @@ import { Ionicons } from '@expo/vector-icons';
 
 const BACKEND_URL = 'https://api-gateway-gq75.onrender.com';
 
+// Kan şekeri güvenlik sınırları (mg/dL)
+const KAN_SEKERI_MIN = 20;        // Ölçüm cihazlarının alt sınırı; altı geçersiz sayılır
+const KAN_SEKERI_MAX = 600;       // Ölçüm cihazlarının üst sınırı; üstü geçersiz sayılır
+const ASIRI_YUKSEK_SINIR = 300;   // Bu değerin üstünde insülin önerilmez, doktora yönlendirilir
+
+
 export default function HizliDozEkran() {
   const [kanSekeri, setKanSekeri] = useState('');
   const [hastaIsf, setHastaIsf] = useState(50); 
@@ -26,8 +32,11 @@ export default function HizliDozEkran() {
         const icr = await AsyncStorage.getItem('hasta_icr'); 
         const email = await AsyncStorage.getItem('hasta_email'); 
 
-        if (isf) setHastaIsf(parseFloat(isf));
-        if (icr) setHastaIcr(parseFloat(icr)); 
+        // Telefonda bozuk/geçersiz bir değer kayıtlıysa varsayılan değerler (ICR 15, ISF 50) kullanılır
+        const isfSayi = parseFloat(isf);
+        const icrSayi = parseFloat(icr);
+        setHastaIsf(isfSayi >= 5 && isfSayi <= 200 ? isfSayi : 50);
+        setHastaIcr(icrSayi >= 1 && icrSayi <= 100 ? icrSayi : 15); 
         
         if (email) {
             setKullaniciEmail(email);
@@ -78,6 +87,22 @@ export default function HizliDozEkran() {
       return;
     }
 
+    // Ölçüm cihazlarının ölçebildiği aralığın dışı: geçersiz değer
+    if (seker < KAN_SEKERI_MIN || seker > KAN_SEKERI_MAX) {
+      setDurum('acil');
+      setHesaplananDoz(0);
+      setMesaj(`⚠️ Geçersiz değer. Kan şekeri ${KAN_SEKERI_MIN}-${KAN_SEKERI_MAX} mg/dL arasında olmalıdır. Lütfen ölçümünüzü kontrol edin.`);
+      return;
+    }
+
+    // Çok yüksek kan şekerinde insülin önerilmez, doktora yönlendirilir
+    if (seker > ASIRI_YUKSEK_SINIR) {
+      setDurum('acil');
+      setHesaplananDoz(0);
+      setMesaj(`⚠️ ÇOK YÜKSEK KAN ŞEKERİ (${seker} mg/dL)\n\nBu seviyede uygulama insülin dozu önermez. Lütfen en kısa sürede doktorunuza veya bir sağlık kuruluşuna başvurun. Mümkünse keton ölçümü yapın ve bol su için.`);
+      return;
+    }
+
     if (seker < 70) {
       setDurum('hipo');
       setHesaplananDoz(0);
@@ -109,6 +134,10 @@ export default function HizliDozEkran() {
 
   const kaydet = async () => {
     if (!kanSekeri) return Alert.alert("Hata", "Lütfen kan şekerinizi girin.");
+    const sekerKontrol = parseFloat(kanSekeri);
+    if (isNaN(sekerKontrol) || sekerKontrol < KAN_SEKERI_MIN || sekerKontrol > KAN_SEKERI_MAX) {
+      return Alert.alert("Geçersiz Değer", `Kan şekeri ${KAN_SEKERI_MIN}-${KAN_SEKERI_MAX} mg/dL arasında olmalıdır.`);
+    }
     if (!kullaniciEmail) return Alert.alert("Hata", "Kullanıcı bilgisi bulunamadı, lütfen tekrar giriş yapın.");
     
     try {
@@ -178,7 +207,7 @@ export default function HizliDozEkran() {
       {hesaplananDoz !== null && (
         <View style={[
           styles.resultCard, 
-          durum === 'hipo' ? styles.bgHipo : durum === 'hiper' ? styles.bgHiper : styles.bgNormal
+          (durum === 'hipo' || durum === 'acil') ? styles.bgHipo : durum === 'hiper' ? styles.bgHiper : styles.bgNormal
         ]}>
           {durum === 'hiper' && (
             <>
@@ -186,9 +215,9 @@ export default function HizliDozEkran() {
               <Text style={styles.resultValue}>{hesaplananDoz} <Text style={{fontSize: 20}}>Ünite</Text></Text>
             </>
           )}
-          <Text style={durum === 'hipo' ? styles.hipoMessage : styles.resultMessage}>{mesaj}</Text>
+          <Text style={(durum === 'hipo' || durum === 'acil') ? styles.hipoMessage : styles.resultMessage}>{mesaj}</Text>
           
-          <TouchableOpacity style={durum === 'hipo' ? styles.saveBtnHipo : styles.saveBtnNormal} onPress={kaydet}>
+          <TouchableOpacity style={(durum === 'hipo' || durum === 'acil') ? styles.saveBtnHipo : styles.saveBtnNormal} onPress={kaydet}>
             <Ionicons name="checkmark-circle" size={20} color="#fff" style={{marginRight: 8}} />
             <Text style={styles.saveBtnText}>Kaydet</Text>
           </TouchableOpacity>

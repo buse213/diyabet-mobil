@@ -106,8 +106,11 @@ export default function AnaEkran({ navigation, route }) {
         const isf = await AsyncStorage.getItem('hasta_isf');
         const email = await AsyncStorage.getItem('hasta_email'); 
         const maxDoz = await AsyncStorage.getItem('hasta_max_doz');
-        if (icr) setHastaIcr(parseFloat(icr));
-        if (isf) setHastaIsf(parseFloat(isf));
+        // Telefonda bozuk/geçersiz bir değer kayıtlıysa varsayılan değerler (ICR 15, ISF 50) kullanılır
+        const icrSayi = parseFloat(icr);
+        const isfSayi = parseFloat(isf);
+        setHastaIcr(icrSayi >= 1 && icrSayi <= 100 ? icrSayi : 15);
+        setHastaIsf(isfSayi >= 5 && isfSayi <= 200 ? isfSayi : 50);
         if (email) setKullaniciEmail(email); 
         if (maxDoz && parseFloat(maxDoz) > 0) setHastaMaxDoz(parseFloat(maxDoz));
         else setHastaMaxDoz(VARSAYILAN_MAX_DOZ);

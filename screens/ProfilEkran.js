@@ -50,6 +50,16 @@ export default function ProfilEkran({ navigation, route }) {
       return Alert.alert("Eksik Bilgi", "Lütfen Ad Soyad, ICR ve ISF değerlerini doldurunuz.");
     }
 
+    // ICR ve ISF doz formülünde bölen olarak kullanılır; geçerli aralıkta olmalıdır (virgül de kabul edilir)
+    const icrSayi = parseFloat(String(icr).replace(',', '.'));
+    const isfSayi = parseFloat(String(isf).replace(',', '.'));
+    if (isNaN(icrSayi) || icrSayi < 1 || icrSayi > 100) {
+      return Alert.alert("Geçersiz Değer", "ICR değeri 1 ile 100 arasında bir sayı olmalıdır (örn: 15).");
+    }
+    if (isNaN(isfSayi) || isfSayi < 5 || isfSayi > 200) {
+      return Alert.alert("Geçersiz Değer", "ISF değeri 5 ile 200 arasında bir sayı olmalıdır (örn: 50).");
+    }
+
     // Maksimum doz isteğe bağlıdır; girildiyse 0'dan büyük bir sayı olmalı (virgül de kabul edilir)
     const maxDozSayi = parseFloat(String(maxDoz).replace(',', '.'));
     if (maxDoz !== '' && (isNaN(maxDozSayi) || maxDozSayi <= 0)) {
@@ -64,8 +74,8 @@ export default function ProfilEkran({ navigation, route }) {
           yas: yas || null,
           kilo: kilo || null,
           diyabet_yili: diyabetYili || null,
-          icr: icr,
-          isf: isf
+          icr: icrSayi,
+          isf: isfSayi
       });
 
       // 2. SUNUCUDAN 'BAŞARILI' YANITI GELİRSE TELEFONA DA KAYDET
@@ -74,8 +84,10 @@ export default function ProfilEkran({ navigation, route }) {
           await AsyncStorage.setItem('kullanici_yas', String(yas));
           await AsyncStorage.setItem('kullanici_kilo', String(kilo));
           await AsyncStorage.setItem('kullanici_diyabetYili', String(diyabetYili));
-          await AsyncStorage.setItem('hasta_icr', String(icr));
-          await AsyncStorage.setItem('hasta_isf', String(isf));
+          await AsyncStorage.setItem('hasta_icr', String(icrSayi));
+          await AsyncStorage.setItem('hasta_isf', String(isfSayi));
+          setIcr(String(icrSayi));
+          setIsf(String(isfSayi));
 
           // Doz güvenlik sınırı sadece telefonda saklanır (boşsa varsayılan kullanılsın diye silinir)
           if (maxDoz !== '') {
